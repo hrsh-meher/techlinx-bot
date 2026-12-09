@@ -1,0 +1,38 @@
+[
+  {
+    "questions": [
+      "What is Phenom CRM?",
+      "what is crm",
+      "explain crm in phenom",
+      "what does crm do"
+    ],
+    "product": "CRM",
+    "answer": "*Phenom CRM* (Candidate Relationship Management) is where recruiters search and manage talent, build talent pools, and run email/SMS campaigns to engage candidates.",
+    "links": [],
+    "videos": []
+  },
+  {
+    "questions": [
+      "What is Phenom CMS?",
+      "what is cms",
+      "explain cms in phenom",
+      "what does cms do"
+    ],
+    "product": "CMS",
+    "answer": "*Phenom CMS* (Content Management System) is used to build and manage the career site: pages, widgets, job search layouts and content blocks.",
+    "links": [],
+    "videos": []
+  },
+  {
+    "questions": [
+      "What is IX?",
+      "what is phenom ix",
+      "what is intelligent experience",
+      "explain ix in phenom"
+    ],
+    "product": "IX",
+    "answer": "*IX (Intelligent Experience)* covers Phenom's AI-driven candidate experiences, such as personalised job recommendations and the career site chatbot.",
+    "links": [],
+    "videos": []
+  }
+]
