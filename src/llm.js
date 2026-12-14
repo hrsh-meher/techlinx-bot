@@ -5,64 +5,91 @@ import { config } from './config.js';
 
 /**
  * @param {{ system: string, user: string, maxTokens?: number }} args
- * @returns {Promise<{ text: string, usage: { input_tokens: number, output_tokens: number } }>}
+ * @returns {Promise<{ text: string, usage: { input_tokens: number, output_tokens: number }, model: string }>}
  */
 export async function generate({ system, user, maxTokens = 1200 }) {
-  // Gemini "thinking" models spend output tokens on hidden reasoning first,
-  // so give Gemini a much larger budget than the visible answer needs.
   return config.llm.provider === 'anthropic'
     ? generateAnthropic({ system, user, maxTokens })
-    : generateGemini({ system, user, maxTokens });
+    : generateGeminiWithFallback({ system, user, maxTokens });
 }
 
-const useNoThinking = new Set();
+/* ----------------------------- Gemini ----------------------------- */
 
-async function generateGemini({ system, user, maxTokens }, attempt = 1) {
-  const model = config.llm.geminiModel;
+const BUSY = new Set([429, 500, 503, 504]);
+const noThinkingModels = new Set(); // models that rejected thinkingConfig
+
+/** Try the main model, then each fallback, so one overloaded model doesn't break answers. */
+async function generateGeminiWithFallback(args) {
+  const models = config.llm.geminiModels;
+  let lastError;
+
+  for (const model of models) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const result = await callGemini(model, args);
+        if (model !== models[0]) console.log(`Gemini answered with fallback model ${model}`);
+        return result;
+      } catch (err) {
+        lastError = err;
+        if (err.status === 404) {
+          console.warn(`Gemini model ${model} not available for this key, skipping.`);
+          break; // next model
+        }
+        if (!BUSY.has(err.status)) throw err; // real error (bad key, bad request): stop
+        if (attempt === 1) {
+          console.warn(`Gemini ${model} busy (${err.status}), retrying once in 3s...`);
+          await new Promise((r) => setTimeout(r, 3000));
+        } else {
+          console.warn(`Gemini ${model} still busy, trying next model...`);
+        }
+      }
+    }
+  }
+
+  const err = new Error(`All Gemini models busy or unavailable (${models.join(', ')}). Last error: ${lastError?.message}`);
+  err.code = 'AI_UNAVAILABLE';
+  throw err;
+}
+
+async function callGemini(model, { system, user, maxTokens }) {
+  // Thinking models spend output tokens on hidden reasoning, so allow a big budget
   const outputBudget = Math.max(maxTokens * 6, 8192);
   // Keep reasoning short: Gemini 3.x uses thinkingLevel, 2.5 uses thinkingBudget
-  const thinkingConfig = /gemini-2\.5/.test(model)
-    ? { thinkingBudget: /pro/.test(model) ? 128 : 0 }
-    : /gemini-3/.test(model)
-      ? { thinkingLevel: 'low' }
-      : undefined;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const thinkingConfig = noThinkingModels.has(model)
+    ? undefined
+    : /gemini-2\.5/.test(model)
+      ? { thinkingBudget: /pro/.test(model) ? 128 : 0 }
+      : /gemini-3/.test(model)
+        ? { thinkingLevel: 'low' }
+        : undefined;
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.llm.geminiKey },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: 'user', parts: [{ text: user }] }],
-      generationConfig: {
-        maxOutputTokens: outputBudget,
-        temperature: 0.2,
-        ...(thinkingConfig && !useNoThinking.has(model) ? { thinkingConfig } : {}),
-      },
-    }),
-  });
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.llm.geminiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: 'user', parts: [{ text: user }] }],
+        generationConfig: {
+          maxOutputTokens: outputBudget,
+          temperature: 0.2,
+          ...(thinkingConfig ? { thinkingConfig } : {}),
+        },
+      }),
+    },
+  );
 
-  // Free tier has per-minute limits: wait and retry a few times
-  if ((res.status === 429 || res.status === 503) && attempt <= 3) {
-    const wait = 5000 * attempt;
-    console.warn(`Gemini busy/rate-limited (${res.status}), retrying in ${wait / 1000}s...`);
-    await new Promise((r) => setTimeout(r, wait));
-    return generateGemini({ system, user, maxTokens }, attempt + 1);
-  }
-  // Some models reject thinkingConfig: remember that and retry without it
-  if (res.status === 400 && thinkingConfig && !useNoThinking.has(model)) {
-    const body = await res.text();
-    if (/thinking/i.test(body)) {
-      useNoThinking.add(model);
-      return generateGemini({ system, user, maxTokens }, attempt);
-    }
-    throw new Error(`Gemini failed (400): ${body.slice(0, 400)}`);
-  }
-  if (res.status === 404) {
-    throw new Error(`Gemini model "${model}" not found for this key. Run "npm run gemini:models" and set GEMINI_MODEL in .env to one listed.`);
-  }
   if (!res.ok) {
-    throw new Error(`Gemini failed (${res.status}): ${(await res.text()).slice(0, 400)}`);
+    const body = await res.text();
+    // Model doesn't accept thinkingConfig: remember and retry without it
+    if (res.status === 400 && thinkingConfig && /thinking/i.test(body)) {
+      noThinkingModels.add(model);
+      return callGemini(model, { system, user, maxTokens });
+    }
+    const err = new Error(`Gemini ${model} failed (${res.status}): ${body.slice(0, 300)}`);
+    err.status = res.status;
+    throw err;
   }
 
   const json = await res.json();
@@ -74,16 +101,17 @@ async function generateGemini({ system, user, maxTokens }, attempt = 1) {
     .trim();
 
   if (candidate?.finishReason === 'MAX_TOKENS') {
-    console.warn('Gemini answer hit the token limit and may be cut off.');
+    console.warn(`Gemini ${model} hit the token limit; answer may be cut off.`);
   }
-
   if (!text) {
-    const reason = candidate?.finishReason || json.promptFeedback?.blockReason || 'empty response';
-    throw new Error(`Gemini returned no text (${reason}).`);
+    const err = new Error(`Gemini ${model} returned no text (${candidate?.finishReason || json.promptFeedback?.blockReason || 'empty'}).`);
+    err.status = 503; // treat as busy so the next model is tried
+    throw err;
   }
 
   return {
     text,
+    model,
     usage: {
       input_tokens: json.usageMetadata?.promptTokenCount ?? 0,
       output_tokens: json.usageMetadata?.candidatesTokenCount ?? 0,
@@ -91,22 +119,29 @@ async function generateGemini({ system, user, maxTokens }, attempt = 1) {
   };
 }
 
+/* ----------------------------- Claude ----------------------------- */
+
 let anthropicClient;
 async function generateAnthropic({ system, user, maxTokens }) {
   if (!anthropicClient) {
     const { default: Anthropic } = await import('@anthropic-ai/sdk');
     anthropicClient = new Anthropic({ apiKey: config.llm.anthropicKey });
   }
-  const response = await anthropicClient.messages.create({
-    model: config.llm.claudeModel,
-    max_tokens: maxTokens,
-    system,
-    messages: [{ role: 'user', content: user }],
-  });
-  const text = response.content
-    .filter((b) => b.type === 'text')
-    .map((b) => b.text)
-    .join('\n')
-    .trim();
-  return { text, usage: response.usage };
+  try {
+    const response = await anthropicClient.messages.create({
+      model: config.llm.claudeModel,
+      max_tokens: maxTokens,
+      system,
+      messages: [{ role: 'user', content: user }],
+    });
+    const text = response.content
+      .filter((b) => b.type === 'text')
+      .map((b) => b.text)
+      .join('\n')
+      .trim();
+    return { text, usage: response.usage, model: config.llm.claudeModel };
+  } catch (err) {
+    if ([429, 500, 503, 529].includes(err.status)) err.code = 'AI_UNAVAILABLE';
+    throw err;
+  }
 }

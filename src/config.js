@@ -73,6 +73,12 @@ export const config = {
     get provider() { return optional('LLM_PROVIDER', 'gemini').toLowerCase(); },
     get geminiKey() { return required('GEMINI_API_KEY'); },
     get geminiModel() { return optional('GEMINI_MODEL', 'gemini-3.5-flash'); },
+    // Tried in order when the main model is busy (503) or rate-limited (429)
+    get geminiModels() {
+      const fallbacks = optional('GEMINI_FALLBACK_MODELS', 'gemini-2.5-flash,gemini-3.1-flash-lite,gemini-flash-latest')
+        .split(',').map((m) => m.trim()).filter(Boolean);
+      return [...new Set([this.geminiModel, ...fallbacks])];
+    },
     get anthropicKey() { return required('ANTHROPIC_API_KEY'); },
     get claudeModel() { return optional('CLAUDE_MODEL', 'claude-sonnet-5-5'); },
   },

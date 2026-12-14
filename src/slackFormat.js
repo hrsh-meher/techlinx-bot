@@ -47,7 +47,11 @@ export function answerBlocks(result, qaId) {
   if (!found) {
     blocks.push(section(`I couldn't find this in our Confluence yet. Try rephrasing, or ask in ${config.slack.fallbackChannel}.`));
   } else if (tier === 'search') {
-    blocks.push(section("Here's what I found in Confluence:"));
+    blocks.push(section(
+      result.aiBusy
+        ? ":hourglass: The AI is busy right now, so here are the matching Confluence pages. Tap *✨ Explain step-by-step* again in a minute for numbered steps."
+        : "Here's what I found in Confluence:",
+    ));
     for (const s of sources) {
       const product = s.product ? `  _(${escapeLabel(s.product)})_` : '';
       blocks.push(section(`*<${s.url}|${escapeLabel(s.title)}>*${product}\n> ${escapeLabel(s.snippet || '')}`));

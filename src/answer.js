@@ -91,10 +91,26 @@ export async function answerQuestion(question, { forceAi = false } = {}) {
     .map((c) => `[${sourceIndex.get(c.page_id)}] ${c.title} (${c.product})\n${c.content}`)
     .join('\n\n---\n\n');
 
-  const { text, usage } = await generate({
-    system: SYSTEM_PROMPT,
-    user: `Confluence excerpts:\n\n${context}\n\n---\n\nQuestion: ${question}`,
-  });
+  let text, usage;
+  try {
+    ({ text, usage } = await generate({
+      system: SYSTEM_PROMPT,
+      user: `Confluence excerpts:\n\n${context}\n\n---\n\nQuestion: ${question}`,
+    }));
+  } catch (err) {
+    if (err.code !== 'AI_UNAVAILABLE') throw err;
+    // AI is overloaded: still help with the matching Confluence pages
+    console.warn(err.message);
+    return {
+      ...base,
+      tier: 'search',
+      aiBusy: true,
+      found: true,
+      text: null,
+      sources: sources.slice(0, config.retrieval.searchResults),
+      videos,
+    };
+  }
 
   return {
     ...base,
