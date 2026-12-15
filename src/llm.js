@@ -4,13 +4,13 @@
 import { config } from './config.js';
 
 /**
- * @param {{ system: string, user: string, maxTokens?: number }} args
+ * @param {{ system: string, user: string, maxTokens?: number, json?: boolean }} args
  * @returns {Promise<{ text: string, usage: { input_tokens: number, output_tokens: number }, model: string }>}
  */
-export async function generate({ system, user, maxTokens = 1200 }) {
+export async function generate({ system, user, maxTokens = 1200, json = false }) {
   return config.llm.provider === 'anthropic'
     ? generateAnthropic({ system, user, maxTokens })
-    : generateGeminiWithFallback({ system, user, maxTokens });
+    : generateGeminiWithFallback({ system, user, maxTokens, json });
 }
 
 /* ----------------------------- Gemini ----------------------------- */
@@ -51,7 +51,7 @@ async function generateGeminiWithFallback(args) {
   throw err;
 }
 
-async function callGemini(model, { system, user, maxTokens }) {
+async function callGemini(model, { system, user, maxTokens, json = false }) {
   // Thinking models spend output tokens on hidden reasoning, so allow a big budget
   const outputBudget = Math.max(maxTokens * 6, 8192);
   // Keep reasoning short: Gemini 3.x uses thinkingLevel, 2.5 uses thinkingBudget
@@ -75,6 +75,7 @@ async function callGemini(model, { system, user, maxTokens }) {
           maxOutputTokens: outputBudget,
           temperature: 0.2,
           ...(thinkingConfig ? { thinkingConfig } : {}),
+          ...(json ? { responseMimeType: 'application/json' } : {}),
         },
       }),
     },
@@ -85,15 +86,15 @@ async function callGemini(model, { system, user, maxTokens }) {
     // Model doesn't accept thinkingConfig: remember and retry without it
     if (res.status === 400 && thinkingConfig && /thinking/i.test(body)) {
       noThinkingModels.add(model);
-      return callGemini(model, { system, user, maxTokens });
+      return callGemini(model, { system, user, maxTokens, json });
     }
     const err = new Error(`Gemini ${model} failed (${res.status}): ${body.slice(0, 300)}`);
     err.status = res.status;
     throw err;
   }
 
-  const json = await res.json();
-  const candidate = json.candidates?.[0];
+  const data = await res.json();
+  const candidate = data.candidates?.[0];
   const text = (candidate?.content?.parts || [])
     .filter((p) => p.text && !p.thought)
     .map((p) => p.text)
@@ -104,7 +105,7 @@ async function callGemini(model, { system, user, maxTokens }) {
     console.warn(`Gemini ${model} hit the token limit; answer may be cut off.`);
   }
   if (!text) {
-    const err = new Error(`Gemini ${model} returned no text (${candidate?.finishReason || json.promptFeedback?.blockReason || 'empty'}).`);
+    const err = new Error(`Gemini ${model} returned no text (${candidate?.finishReason || data.promptFeedback?.blockReason || 'empty'}).`);
     err.status = 503; // treat as busy so the next model is tried
     throw err;
   }
@@ -113,8 +114,8 @@ async function callGemini(model, { system, user, maxTokens }) {
     text,
     model,
     usage: {
-      input_tokens: json.usageMetadata?.promptTokenCount ?? 0,
-      output_tokens: json.usageMetadata?.candidatesTokenCount ?? 0,
+      input_tokens: data.usageMetadata?.promptTokenCount ?? 0,
+      output_tokens: data.usageMetadata?.candidatesTokenCount ?? 0,
     },
   };
 }

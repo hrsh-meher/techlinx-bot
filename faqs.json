@@ -3,11 +3,11 @@
     "questions": [
       "What is Phenom CRM?",
       "what is crm",
-      "explain crm in phenom",
+      "explain crm",
       "what does crm do"
     ],
     "product": "CRM",
-    "answer": "*Phenom CRM* (Candidate Relationship Management) is where recruiters search and manage talent, build talent pools, and run email/SMS campaigns to engage candidates.",
+    "answer": "Phenom CRM (Candidate Relationship Management) is where recruiters search and manage talent, build talent pools, and run email/SMS campaigns to engage candidates.",
     "links": [],
     "videos": []
   },
@@ -15,23 +15,68 @@
     "questions": [
       "What is Phenom CMS?",
       "what is cms",
-      "explain cms in phenom",
+      "explain cms",
       "what does cms do"
     ],
     "product": "CMS",
-    "answer": "*Phenom CMS* (Content Management System) is used to build and manage the career site: pages, widgets, job search layouts and content blocks.",
+    "answer": "Phenom CMS (Content Management System) is used to build and manage the career site: pages, widgets, job search layouts and content blocks.",
     "links": [],
+    "videos": []
+  },
+  {
+    "questions": [
+      "How do I enable the NPS widget?",
+      "enable nps",
+      "nps widget setup",
+      "turn on nps survey"
+    ],
+    "product": "CMS",
+    "answer": "Enable NPS from CMS Preprod: sync the widget HTML and CSS, enable the NPS feature, configure NPS data, then publish.\n\n1. Open CMS Preprod (Tier 1).\n2. CMS Developer tab → CAAS Widgets → Sync CAAS Global Widget Views → search NPS → select the NPS widget (adds the HTML).\n3. CMS Developer tab → CAAS Widgets → Sync Global Widget Themes (adds the CSS). If the tenant has EX, pick the imredesign EX version.\n4. CMS Developer → Platform Features → Enable feature → select NPS → Submit for each variant and language.\n5. Developer → Site Configurations → Build Site Styles.\n6. Site Settings → Configure NPS Data → select variant/language → Sync Global Flows.\n7. Developer → Publish Configurations → Publish Style.\n8. Developer → Publish Configurations → Publish Feature → select NPS.\n9. Developer → Publish Configurations → Publish Site Config.\nNote: CAAS widgets and features need the CMSdeveloper role; site config builds can be done as Superuser.",
+    "links": [
+      {
+        "title": "Confluence page",
+        "url": "https://techlinx.atlassian.net/wiki/spaces/CX/pages/19367387/NPS+Widget"
+      }
+    ],
+    "videos": []
+  },
+  {
+    "questions": [
+      "Where do I find CAAS widgets in CMS?",
+      "caas widgets location",
+      "where are global widgets"
+    ],
+    "product": "CMS",
+    "answer": "In CMS, go to the CMS Developer tab → CAAS Widgets.",
+    "links": [
+      {
+        "title": "Confluence page",
+        "url": "https://techlinx.atlassian.net/wiki/spaces/CX/pages/19367387/NPS+Widget"
+      }
+    ],
     "videos": []
   },
   {
     "questions": [
       "What is IX?",
       "what is phenom ix",
-      "what is intelligent experience",
-      "explain ix in phenom"
+      "intelligent experience",
+      "explain ix"
     ],
     "product": "IX",
-    "answer": "*IX (Intelligent Experience)* covers Phenom's AI-driven candidate experiences, such as personalised job recommendations and the career site chatbot.",
+    "answer": "IX (Intelligent Experience) covers Phenom's AI-driven candidate experiences, such as personalised job recommendations and the career site chatbot.",
+    "links": [],
+    "videos": []
+  },
+  {
+    "questions": [
+      "How does Techlinx-Bot work?",
+      "how does this work",
+      "what can you do",
+      "how to use the bot"
+    ],
+    "product": "General",
+    "answer": "Ask a question in a DM or @mention Techlinx-Bot. It answers from this FAQ sheet first, then searches our Confluence, and writes step-by-step guides with AI for how-to questions.\n\n1. DM Techlinx-Bot or @mention it in a channel.\n2. Ask in plain words, e.g. \"How do I enable the NPS widget?\".\n3. For a search result, tap ✨ Explain step-by-step for numbered steps.\n4. Tap 👍 or 👎 so we can improve answers.",
     "links": [],
     "videos": []
   }

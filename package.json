@@ -14,13 +14,16 @@
     "faqs": "node src/ingest.js --faqs-only",
     "ask": "node src/cli.js",
     "start": "node src/app.js",
-    "gemini:models": "node src/geminiModels.js"
+    "gemini:models": "node src/geminiModels.js",
+    "faqs:sheet": "node src/importSheet.js && node src/ingest.js --faqs-only",
+    "faqs:generate": "node src/generateFaqs.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.60.0",
     "@huggingface/transformers": "^3.7.0",
     "@slack/bolt": "^4.4.0",
     "dotenv": "^16.4.5",
+    "exceljs": "^4.4.0",
     "html-to-text": "^9.0.5",
     "node-cron": "^3.0.3",
     "pg": "^8.12.0"

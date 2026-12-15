@@ -59,6 +59,15 @@ Every question is embedded first (free with the local model). Claude tokens are 
   ```
 - `npm run ask` prints the best match score. If FAQs aren't matching, lower `FAQ_MATCH_SCORE`; if unrelated pages show up, raise `MIN_CHUNK_SCORE`.
 
+## FAQ sheet (easiest way to add answers)
+Team editing: upload the sheet to Google Drive, File → Save as Google Sheets, Share → "Anyone with the link" → Viewer (editors added by name), and put its link in `FAQ_SHEET_URL` in `.env`. `npm run faqs:sheet` then reads it straight from Google.
+
+1. Or edit `Techlinx-Bot FAQ.xlsx` in the project folder: one question per row, short answer, step-by-step guide, Drive / Confluence / video links.
+2. Run `npm run faqs:sheet`. It rebuilds `faqs.json` and loads it into the bot (no restart needed).
+Rows with no answer yet are skipped.
+
+**Auto-fill the sheet from Confluence:** `npm run faqs:generate -- --limit 10` writes 1-3 Q&As per imported page (Status = Review, with the Confluence link). Close the sheet in Excel first. Re-run without `--limit` to do every page; pages already in the sheet are skipped.
+
 ## Videos
 - Loom / YouTube / Vimeo / SharePoint / Stream links **inside Confluence pages** are picked up automatically and linked to that page's answers.
 - Extra tutorials: add them to `videos.json` and re-run `npm run ingest`.
